@@ -24,37 +24,44 @@ public class DataSeeder implements CommandLineRunner {
     public void run(String... args) throws Exception {
         logger.info("========== Seeding Initial Data ==========");
         
-        seedTestDoctors();
+        // Clear existing data on first run (comment out after first run if you want to keep data)
+        // userRepository.deleteAll();
+        // logger.info("✓ Cleared existing users");
+        
+        seedDefaultTestUsers();
         
         logger.info("========== Data Seeding Complete ==========");
     }
 
-    private void seedTestDoctors() {
+    private void seedDefaultTestUsers() {
         try {
-            // Check if test doctor already exists
-            if (userRepository.findByEmail("samer@gmail.com").isEmpty()) {
-                logger.info("Creating test doctor account...");
+            // Create 4 default test users
+            createUserIfNotExists("admin@hospital.com", "Admin", "Super", "admin", "Admin@1234", "0600000001", "1990-01-01", "O+");
+            createUserIfNotExists("patient@hospital.com", "Dupont", "Jean", "patient", "Patient@1234", "0612345678", "1990-05-15", "A+");
+            createUserIfNotExists("medecin@hospital.com", "Martin", "Dr. Pierre", "medecin", "Medecin@1234", "0687654321", "1985-03-20", "B+");
+            createUserIfNotExists("pharmacien@hospital.com", "Bernard", "Marie", "pharmacien", "Pharmacien@1234", "0698765432", "1988-07-10", "AB+");
+            
+            logger.info("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+            logger.info("Default Test Users Ready!");
+            logger.info("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+        } catch (Exception e) {
+            logger.error("✗ Error seeding default users: {}", e.getMessage(), e);
+        }
+    }
+
+    private void createUserIfNotExists(String email, String nom, String prenom, String role, String password, String telephone, String dateNaissance, String groupeSanguin) {
+        try {
+            if (userRepository.findByEmail(email).isEmpty()) {
+                logger.info("Creating {} user: {}", role, email);
                 
-                User testDoctor = new User(
-                    "Dupont",                           // nom
-                    "Jean",                             // prenom
-                    "samer@gmail.com",                  // email
-                    passwordEncoder.encode("1234"), // password (hashed)
-                    "medecin",                          // role
-                    "+50565255",                     // telephone
-                    "2002-10-05",                       // dateNaissance
-                    "O+"                                // groupeSanguin
-                );
-                
-                userRepository.save(testDoctor);
-                logger.info("✓ Test doctor created successfully");
-                logger.info("  Email: samer@gmail.com");
-                logger.info("  Password: 1234");
+                User user = new User(nom, prenom, email, passwordEncoder.encode(password), role, telephone, dateNaissance, groupeSanguin);
+                userRepository.save(user);
+                logger.info("✓ {} user created - Email: {} - Password: {}", role.toUpperCase(), email, password);
             } else {
-                logger.info("✓ Test doctor account already exists");
+                logger.info("✓ {} user already exists - Email: {}", role.toUpperCase(), email);
             }
         } catch (Exception e) {
-            logger.error("✗ Error seeding test doctor: {}", e.getMessage(), e);
+            logger.error("✗ Error creating {} user: {}", role, e.getMessage());
         }
     }
 }
