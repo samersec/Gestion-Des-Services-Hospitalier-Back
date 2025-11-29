@@ -16,9 +16,13 @@ public class User {
     private String telephone;
     private String dateNaissance;
     private String groupeSanguin;
+    private boolean isBlocked;
+    private boolean isArchived;
 
     // Constructors
     public User() {
+        this.isBlocked = false;
+        this.isArchived = false;
     }
 
     public User(String nom, String prenom, String email, String password, String role,
@@ -31,6 +35,8 @@ public class User {
         this.telephone = telephone;
         this.dateNaissance = dateNaissance;
         this.groupeSanguin = groupeSanguin;
+        this.isBlocked = false;
+        this.isArchived = false;
     }
 
     public String getId() {
@@ -103,5 +109,21 @@ public class User {
 
     public void setGroupeSanguin(String groupeSanguin) {
         this.groupeSanguin = groupeSanguin;
+    }
+
+    public boolean isBlocked() {
+        return isBlocked;
+    }
+
+    public void setBlocked(boolean blocked) {
+        isBlocked = blocked;
+    }
+
+    public boolean isArchived() {
+        return isArchived;
+    }
+
+    public void setArchived(boolean archived) {
+        isArchived = archived;
     }
 }
