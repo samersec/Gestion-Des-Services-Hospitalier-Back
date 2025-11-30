@@ -1,7 +1,9 @@
 package com.example.server.config;
 
 import com.example.server.model.User;
+import com.example.server.model.Medicament;
 import com.example.server.repository.UserRepository;
+import com.example.server.repository.MedicamentRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -18,6 +20,9 @@ public class DataSeeder implements CommandLineRunner {
     private UserRepository userRepository;
 
     @Autowired
+    private MedicamentRepository medicamentRepository;
+
+    @Autowired
     private PasswordEncoder passwordEncoder;
 
     @Override
@@ -29,6 +34,7 @@ public class DataSeeder implements CommandLineRunner {
         // logger.info("✓ Cleared existing users");
         
         seedDefaultTestUsers();
+        seedDefaultMedicaments();
         
         logger.info("========== Data Seeding Complete ==========");
     }
@@ -62,6 +68,43 @@ public class DataSeeder implements CommandLineRunner {
             }
         } catch (Exception e) {
             logger.error("✗ Error creating {} user: {}", role, e.getMessage());
+        }
+    }
+
+    private void seedDefaultMedicaments() {
+        try {
+            // Create 8 default test medicaments
+            createMedicamentIfNotExists("Paracetamol 500mg", 150, "Antipyretic and analgesic", 2.50);
+            createMedicamentIfNotExists("Ibuprofen 200mg", 200, "Anti-inflammatory and analgesic", 3.00);
+            createMedicamentIfNotExists("Amoxicillin 500mg", 80, "Antibiotic (Penicillin type)", 5.50);
+            createMedicamentIfNotExists("Lisinopril 10mg", 120, "ACE inhibitor for hypertension", 4.25);
+            createMedicamentIfNotExists("Metformin 500mg", 200, "Medication for type 2 diabetes", 2.75);
+            createMedicamentIfNotExists("Omeprazole 20mg", 100, "Proton pump inhibitor for GERD", 3.50);
+            createMedicamentIfNotExists("Atorvastatin 20mg", 90, "Statin for cholesterol management", 6.00);
+            createMedicamentIfNotExists("Doxycycline 100mg", 50, "Broad-spectrum antibiotic", 4.75);
+            
+            logger.info("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+            logger.info("Default Test Medicaments Ready!");
+            logger.info("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+        } catch (Exception e) {
+            logger.error("✗ Error seeding default medicaments: {}", e.getMessage(), e);
+        }
+    }
+
+    private void createMedicamentIfNotExists(String name, Integer quantity, String description, Double price) {
+        try {
+            if (medicamentRepository.findByNameIgnoreCase(name).isEmpty()) {
+                logger.info("Creating medicament: {}", name);
+                
+                Medicament medicament = new Medicament(name, quantity, description, price);
+                medicamentRepository.save(medicament);
+                logger.info("✓ Medicament created - Name: {} - Quantity: {} - Price: €{}", 
+                           name, quantity, price);
+            } else {
+                logger.info("✓ Medicament already exists - Name: {}", name);
+            }
+        } catch (Exception e) {
+            logger.error("✗ Error creating medicament: {}", e.getMessage());
         }
     }
 }

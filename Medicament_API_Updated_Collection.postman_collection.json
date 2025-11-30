@@ -1,0 +1,1441 @@
+{
+  "info": {
+    "_postman_id": "medicament-api-updated-collection",
+    "name": "Medicament Management API - Updated",
+    "description": "Updated REST API testing collection for Hospital Medicament Management System - Category removed, Archive functionality added",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "PUBLIC - Read Only",
+      "item": [
+        {
+          "name": "1. Get All Medications",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Response contains data array\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('data');",
+                  "    pm.expect(jsonData.data).to.be.an('array');",
+                  "});",
+                  "",
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.data && jsonData.data.length > 0) {",
+                  "    pm.environment.set(\"medicament_id\", jsonData.data[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "http://localhost:8081/api/medicaments",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8081",
+              "path": [
+                "api",
+                "medicaments"
+              ]
+            },
+            "description": "Retrieve all active medications in the inventory. Public access - no authentication required."
+          },
+          "response": []
+        },
+        {
+          "name": "2. Get Medication by ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Response contains single medicament\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('data');",
+                  "    pm.expect(jsonData.data).to.have.property('id');",
+                  "    pm.expect(jsonData.data).to.have.property('name');",
+                  "    pm.expect(jsonData.data).to.have.property('archived');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "http://localhost:8081/api/medicaments/{{medicament_id}}",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8081",
+              "path": [
+                "api",
+                "medicaments",
+                "{{medicament_id}}"
+              ]
+            },
+            "description": "Get a specific medication by its MongoDB ID. Replace {{medicament_id}} with actual ID from Get All Medications response."
+          },
+          "response": []
+        },
+        {
+          "name": "3. Search Medications by Name",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Response contains search results\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('searchQuery');",
+                  "    pm.expect(jsonData).to.have.property('count');",
+                  "    pm.expect(jsonData).to.have.property('data');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "http://localhost:8081/api/medicaments/search?name=paracetamol",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8081",
+              "path": [
+                "api",
+                "medicaments",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "name",
+                  "value": "paracetamol"
+                }
+              ]
+            },
+            "description": "Search for medications by name (case-insensitive partial match). Try: paracetamol, amoxicillin, ibuprofen, etc."
+          },
+          "response": []
+        },
+        {
+          "name": "4. Get Inventory Count",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Response contains total count\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('total');",
+                  "    pm.expect(jsonData.total).to.be.a('number');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "http://localhost:8081/api/medicaments/inventory/count",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8081",
+              "path": [
+                "api",
+                "medicaments",
+                "inventory",
+                "count"
+              ]
+            },
+            "description": "Get the total count of all active medications in inventory."
+          },
+          "response": []
+        }
+      ],
+      "description": "Public endpoints - accessible to all users without authentication"
+    },
+    {
+      "name": "PHARMACIST - Create/Update/Stock Management",
+      "item": [
+        {
+          "name": "1. Create New Medication",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 201 Created\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test(\"Response contains created medicament without category\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('data');",
+                  "    pm.expect(jsonData.data).to.have.property('id');",
+                  "    pm.expect(jsonData.data.name).to.equal('Paracetamol Plus');",
+                  "    pm.expect(jsonData.data).to.have.property('archived');",
+                  "    pm.expect(jsonData.data.archived).to.equal(false);",
+                  "});",
+                  "",
+                  "var jsonData = pm.response.json();",
+                  "pm.environment.set(\"new_medicament_id\", jsonData.data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "password",
+                  "value": "Pharmacien@1234",
+                  "type": "string"
+                },
+                {
+                  "key": "username",
+                  "value": "pharmacien@hospital.com",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Paracetamol Plus\",\n  \"quantity\": 500,\n  \"description\": \"Enhanced pain relief formula\",\n  \"price\": 2.99\n}"
+            },
+            "url": {
+              "raw": "http://localhost:8081/api/medicaments",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8081",
+              "path": [
+                "api",
+                "medicaments"
+              ]
+            },
+            "description": "Create a new medication. Requires ROLE_PHARMACIST authentication. Required fields: name, quantity. Optional: description, price. Note: category field has been removed."
+          },
+          "response": []
+        },
+        {
+          "name": "2. Update Stock Quantity",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Quantity is updated\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.data.quantity).to.equal(750);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "password",
+                  "value": "Pharmacien@1234",
+                  "type": "string"
+                },
+                {
+                  "key": "username",
+                  "value": "pharmacien@hospital.com",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 750\n}"
+            },
+            "url": {
+              "raw": "http://localhost:8081/api/medicaments/{{new_medicament_id}}/quantity",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8081",
+              "path": [
+                "api",
+                "medicaments",
+                "{{new_medicament_id}}",
+                "quantity"
+              ]
+            },
+            "description": "Quick update to medication stock quantity only. Useful for stock updates and receiving inventory. Requires ROLE_PHARMACIST authentication."
+          },
+          "response": []
+        },
+        {
+          "name": "3. Update Medication Details",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Response contains updated medicament\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('data');",
+                  "    pm.expect(jsonData.data.name).to.equal('Paracetamol Plus Premium');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "password",
+                  "value": "Pharmacien@1234",
+                  "type": "string"
+                },
+                {
+                  "key": "username",
+                  "value": "pharmacien@hospital.com",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Paracetamol Plus Premium\",\n  \"description\": \"Premium pain relief formula with faster absorption\",\n  \"price\": 3.49\n}"
+            },
+            "url": {
+              "raw": "http://localhost:8081/api/medicaments/{{new_medicament_id}}",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8081",
+              "path": [
+                "api",
+                "medicaments",
+                "{{new_medicament_id}}"
+              ]
+            },
+            "description": "Update medication details (name, description, price, etc.). Requires ROLE_PHARMACIST authentication. All fields are optional."
+          },
+          "response": []
+        }
+      ],
+      "description": "PHARMACIST endpoints - creation and update operations"
+    },
+    {
+      "name": "PHARMACIST/DOCTOR - Stock Management",
+      "item": [
+        {
+          "name": "1. Get Low Stock Medications (threshold)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Response contains threshold\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('threshold');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "password",
+                  "value": "Pharmacien@1234",
+                  "type": "string"
+                },
+                {
+                  "key": "username",
+                  "value": "pharmacien@hospital.com",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "http://localhost:8081/api/medicaments/low-stock/100",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8081",
+              "path": [
+                "api",
+                "medicaments",
+                "low-stock",
+                "100"
+              ]
+            },
+            "description": "Get all medications with stock quantity less than or equal to the threshold. This endpoint requires ROLE_PHARMACIST or ROLE_DOCTOR. Useful for stock alerts."
+          },
+          "response": []
+        },
+        {
+          "name": "2. Filter by Category (keyword search)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "password",
+                  "value": "Pharmacien@1234",
+                  "type": "string"
+                },
+                {
+                  "key": "username",
+                  "value": "pharmacien@hospital.com",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "http://localhost:8081/api/medicaments/category/Antibiotic",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8081",
+              "path": [
+                "api",
+                "medicaments",
+                "category",
+                "Antibiotic"
+              ]
+            },
+            "description": "Filter medications by category keyword search. This endpoint requires ROLE_PHARMACIST or ROLE_DOCTOR. Searches across medication descriptions."
+          },
+          "response": []
+        }
+      ],
+      "description": "PHARMACIST/DOCTOR endpoints - stock and inventory management"
+    },
+    {
+      "name": "PHARMACIST - Archive Stock",
+      "item": [
+        {
+          "name": "1. Archive Medication (Soft Delete)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Medication is archived\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.data.archived).to.equal(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "password",
+                  "value": "Pharmacien@1234",
+                  "type": "string"
+                },
+                {
+                  "key": "username",
+                  "value": "pharmacien@hospital.com",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "http://localhost:8081/api/medicaments/{{new_medicament_id}}/archive",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8081",
+              "path": [
+                "api",
+                "medicaments",
+                "{{new_medicament_id}}",
+                "archive"
+              ]
+            },
+            "description": "Archive a medication (soft delete - not permanently deleted). The medication will no longer appear in standard queries but is preserved in the system. Requires ROLE_PHARMACIST authentication."
+          },
+          "response": []
+        },
+        {
+          "name": "2. Restore Archived Medication",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Medication is restored\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.data.archived).to.equal(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "password",
+                  "value": "Pharmacien@1234",
+                  "type": "string"
+                },
+                {
+                  "key": "username",
+                  "value": "pharmacien@hospital.com",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "http://localhost:8081/api/medicaments/{{new_medicament_id}}/restore",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8081",
+              "path": [
+                "api",
+                "medicaments",
+                "{{new_medicament_id}}",
+                "restore"
+              ]
+            },
+            "description": "Restore a previously archived medication back to active status. Requires ROLE_PHARMACIST authentication."
+          },
+          "response": []
+        },
+        {
+          "name": "3. Get All Archived Medications",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Response contains archived medications\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('data');",
+                  "    pm.expect(jsonData).to.have.property('count');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "password",
+                  "value": "Pharmacien@1234",
+                  "type": "string"
+                },
+                {
+                  "key": "username",
+                  "value": "pharmacien@hospital.com",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "http://localhost:8081/api/medicaments/archived/list",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8081",
+              "path": [
+                "api",
+                "medicaments",
+                "archived",
+                "list"
+              ]
+            },
+            "description": "Retrieve all archived medications. Useful for auditing and restoration purposes. Requires ROLE_PHARMACIST or ROLE_DOCTOR authentication."
+          },
+          "response": []
+        }
+      ],
+      "description": "Archive management endpoints - for soft-deleting and restoring medications"
+    },
+    {
+      "name": "ERROR TESTING",
+      "item": [
+        {
+          "name": "Missing Authentication (Should Fail 401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 401 Unauthorized\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"TestMed\",\n  \"quantity\": 100\n}"
+            },
+            "url": {
+              "raw": "http://localhost:8081/api/medicaments",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8081",
+              "path": [
+                "api",
+                "medicaments"
+              ]
+            },
+            "description": "Test POST without authentication - should return 401 Unauthorized"
+          },
+          "response": []
+        },
+        {
+          "name": "Invalid Credentials (Should Fail 401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 401 Unauthorized\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "password",
+                  "value": "wrongpassword",
+                  "type": "string"
+                },
+                {
+                  "key": "username",
+                  "value": "invalid@email.com",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"TestMed\",\n  \"quantity\": 100\n}"
+            },
+            "url": {
+              "raw": "http://localhost:8081/api/medicaments",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8081",
+              "path": [
+                "api",
+                "medicaments"
+              ]
+            },
+            "description": "Test POST with invalid credentials - should return 401 Unauthorized"
+          },
+          "response": []
+        },
+        {
+          "name": "Missing Required Field (Should Fail 400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 400 Bad Request\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "pm.test(\"Response indicates missing field\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.type).to.equal('error');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "password",
+                  "value": "Pharmacien@1234",
+                  "type": "string"
+                },
+                {
+                  "key": "username",
+                  "value": "pharmacien@hospital.com",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Missing name and quantity\"\n}"
+            },
+            "url": {
+              "raw": "http://localhost:8081/api/medicaments",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8081",
+              "path": [
+                "api",
+                "medicaments"
+              ]
+            },
+            "description": "Test POST with missing required fields - should return 400 Bad Request"
+          },
+          "response": []
+        },
+        {
+          "name": "Invalid Quantity (Should Fail 400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 400 Bad Request\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "password",
+                  "value": "Pharmacien@1234",
+                  "type": "string"
+                },
+                {
+                  "key": "username",
+                  "value": "pharmacien@hospital.com",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"TestMed\",\n  \"quantity\": -50\n}"
+            },
+            "url": {
+              "raw": "http://localhost:8081/api/medicaments",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8081",
+              "path": [
+                "api",
+                "medicaments"
+              ]
+            },
+            "description": "Test POST with negative quantity - should return 400 Bad Request"
+          },
+          "response": []
+        },
+        {
+          "name": "Medication Not Found (Should Fail 404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": [
+                "pm.test(\"Status code is 404 Not Found\", function () {",
+                "    pm.response.to.have.status(404);",
+                "});",
+                "",
+                "pm.test(\"Response indicates medication not found\", function () {",
+                "    var jsonData = pm.response.json();",
+                "    pm.expect(jsonData.type).to.equal('error');",
+                "});"
+              ]
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "http://localhost:8081/api/medicaments/invalid-id-12345",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8081",
+              "path": [
+                "api",
+                "medicaments",
+                "invalid-id-12345"
+              ]
+            },
+            "description": "Test GET with non-existent medication ID - should return 404 Not Found"
+          },
+          "response": []
+        },
+        {
+          "name": "Access Denied - Low Stock Endpoint (No Auth)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 401 Unauthorized\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "http://localhost:8081/api/medicaments/low-stock/100",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8081",
+              "path": [
+                "api",
+                "medicaments",
+                "low-stock",
+                "100"
+              ]
+            },
+            "description": "Test GET low-stock without authentication - should return 401 Unauthorized (PHARMACIST/DOCTOR only)"
+          },
+          "response": []
+        }
+      ],
+      "description": "Error scenario testing to verify proper error handling"
+    },
+    {
+      "name": "COMPLETE WORKFLOW TEST",
+      "item": [
+        {
+          "name": "STEP 1 - Get All Medications",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.data && jsonData.data.length > 0) {",
+                  "    pm.environment.set(\"medicament_id\", jsonData.data[0].id);",
+                  "    console.log('Set medicament_id: ' + jsonData.data[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8081/api/medicaments",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8081",
+              "path": [
+                "api",
+                "medicaments"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "STEP 2 - Get Specific Medication",
+          "event": [
+            {
+              "listen": "test",
+              "script": [
+                "pm.test(\"Status code is 200\", function () {",
+                "    pm.response.to.have.status(200);",
+                "});"
+              ]
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8081/api/medicaments/{{medicament_id}}",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8081",
+              "path": [
+                "api",
+                "medicaments",
+                "{{medicament_id}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "STEP 3 - Search Medications",
+          "event": [
+            {
+              "listen": "test",
+              "script": [
+                "pm.test(\"Status code is 200\", function () {",
+                "    pm.response.to.have.status(200);",
+                "});"
+              ]
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8081/api/medicaments/search?name=paracetamol",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8081",
+              "path": [
+                "api",
+                "medicaments",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "name",
+                  "value": "paracetamol"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "STEP 4 - Create New Medication",
+          "event": [
+            {
+              "listen": "test",
+              "script": [
+                "pm.test(\"Status code is 201\", function () {",
+                "    pm.response.to.have.status(201);",
+                "});",
+                "",
+                "var jsonData = pm.response.json();",
+                "pm.environment.set(\"new_medicament_id\", jsonData.data.id);",
+                "console.log('Created new medicament: ' + jsonData.data.id);"
+              ]
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "password",
+                  "value": "Pharmacien@1234",
+                  "type": "string"
+                },
+                {
+                  "key": "username",
+                  "value": "pharmacien@hospital.com",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Workflow Test Med\",\n  \"quantity\": 999,\n  \"description\": \"Test medication for workflow\",\n  \"price\": 9.99\n}"
+            },
+            "url": {
+              "raw": "http://localhost:8081/api/medicaments",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8081",
+              "path": [
+                "api",
+                "medicaments"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "STEP 5 - Verify Creation",
+          "event": [
+            {
+              "listen": "test",
+              "script": [
+                "pm.test(\"Status code is 200\", function () {",
+                "    pm.response.to.have.status(200);",
+                "});",
+                "",
+                "pm.test(\"Medication exists\", function () {",
+                "    var jsonData = pm.response.json();",
+                "    pm.expect(jsonData.data.name).to.equal('Workflow Test Med');",
+                "    pm.expect(jsonData.data.archived).to.equal(false);",
+                "});"
+              ]
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8081/api/medicaments/{{new_medicament_id}}",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8081",
+              "path": [
+                "api",
+                "medicaments",
+                "{{new_medicament_id}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "STEP 6 - Update Stock",
+          "event": [
+            {
+              "listen": "test",
+              "script": [
+                "pm.test(\"Status code is 200\", function () {",
+                "    pm.response.to.have.status(200);",
+                "});",
+                "",
+                "pm.test(\"Quantity updated\", function () {",
+                "    var jsonData = pm.response.json();",
+                "    pm.expect(jsonData.data.quantity).to.equal(500);",
+                "});"
+              ]
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "password",
+                  "value": "Pharmacien@1234",
+                  "type": "string"
+                },
+                {
+                  "key": "username",
+                  "value": "pharmacien@hospital.com",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 500\n}"
+            },
+            "url": {
+              "raw": "http://localhost:8081/api/medicaments/{{new_medicament_id}}/quantity",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8081",
+              "path": [
+                "api",
+                "medicaments",
+                "{{new_medicament_id}}",
+                "quantity"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "STEP 7 - Archive Medication",
+          "event": [
+            {
+              "listen": "test",
+              "script": [
+                "pm.test(\"Status code is 200\", function () {",
+                "    pm.response.to.have.status(200);",
+                "});",
+                "",
+                "pm.test(\"Medication archived\", function () {",
+                "    var jsonData = pm.response.json();",
+                "    pm.expect(jsonData.data.archived).to.equal(true);",
+                "});"
+              ]
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "password",
+                  "value": "Pharmacien@1234",
+                  "type": "string"
+                },
+                {
+                  "key": "username",
+                  "value": "pharmacien@hospital.com",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8081/api/medicaments/{{new_medicament_id}}/archive",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8081",
+              "path": [
+                "api",
+                "medicaments",
+                "{{new_medicament_id}}",
+                "archive"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "STEP 8 - Restore Medication",
+          "event": [
+            {
+              "listen": "test",
+              "script": [
+                "pm.test(\"Status code is 200\", function () {",
+                "    pm.response.to.have.status(200);",
+                "});",
+                "",
+                "pm.test(\"Medication restored\", function () {",
+                "    var jsonData = pm.response.json();",
+                "    pm.expect(jsonData.data.archived).to.equal(false);",
+                "});"
+              ]
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "password",
+                  "value": "Pharmacien@1234",
+                  "type": "string"
+                },
+                {
+                  "key": "username",
+                  "value": "pharmacien@hospital.com",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8081/api/medicaments/{{new_medicament_id}}/restore",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8081",
+              "path": [
+                "api",
+                "medicaments",
+                "{{new_medicament_id}}",
+                "restore"
+              ]
+            }
+          },
+          "response": []
+        }
+      ],
+      "description": "Complete workflow demonstrating full CRUD cycle with archive/restore"
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if (!pm.environment.get('base_url')) {",
+          "    pm.environment.set('base_url', 'http://localhost:8081');",
+          "}"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8081",
+      "type": "string"
+    },
+    {
+      "key": "medicament_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "new_medicament_id",
+      "value": "",
+      "type": "string"
+    }
+  ]
+}
