@@ -17,13 +17,14 @@ public class CorsConfig {
         // Allow requests from your frontend origin
         config.addAllowedOrigin("http://localhost:5174");
         config.addAllowedOrigin("http://localhost:5173");
+        config.addAllowedOrigin("http://localhost:8080");
         
         // Allow common HTTP methods
         config.addAllowedMethod("GET");
         config.addAllowedMethod("POST");
-        // config.addAllowedMethod("PUT");
-        // config.addAllowedMethod("DELETE");
-        // config.addAllowedMethod("OPTIONS");
+        config.addAllowedMethod("PUT");
+        config.addAllowedMethod("DELETE");
+        config.addAllowedMethod("OPTIONS");
         
         // Allow common headers
         config.addAllowedHeader("*");

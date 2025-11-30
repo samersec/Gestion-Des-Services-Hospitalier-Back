@@ -4,6 +4,7 @@ import com.example.server.model.User;
 import com.example.server.model.Patient;
 import com.example.server.repository.UserRepository;
 import com.example.server.repository.PatientRepository;
+import com.example.server.service.JwtService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -19,7 +20,7 @@ import java.util.Map;
 import java.util.UUID;
 
 @CrossOrigin(origins = { "http://localhost:5174",
-        "http://localhost:5173" }, allowedHeaders = "*", allowCredentials = "true")
+        "http://localhost:5173", "http://localhost:8080" }, allowedHeaders = "*", allowCredentials = "true")
 @RestController
 @RequestMapping("/api/users")
 public class UserController {
@@ -36,6 +37,9 @@ public class UserController {
 
     @Autowired
     private JavaMailSender emailSender;
+
+    @Autowired
+    private JwtService jwtService;
 
     private Map<String, String> resetTokens = new HashMap<>();
 
@@ -101,6 +105,11 @@ public class UserController {
 
                 if (passwordMatches) {
                     logger.info("Connexion réussie pour l'utilisateur: {}", user.getEmail());
+                    
+                    // Generate JWT token
+                    String token = jwtService.generateToken(user.getId(), user.getEmail(), user.getRole());
+                    logger.info("Token JWT généré pour l'utilisateur: {}", user.getEmail());
+                    
                     Map<String, Object> userData = new HashMap<>();
                     userData.put("id", user.getId());
                     userData.put("email", user.getEmail());
@@ -110,6 +119,7 @@ public class UserController {
 
                     response.put("message", "Connexion réussie");
                     response.put("type", "success");
+                    response.put("token", token);
                     response.put("user", userData);
                     return ResponseEntity.ok(response);
                 }
