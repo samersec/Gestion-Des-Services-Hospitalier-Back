@@ -1,0 +1,250 @@
+package com.example.server.service;
+
+import com.example.server.model.Appointment;
+import com.example.server.model.User;
+import com.example.server.repository.AppointmentRepository;
+import com.example.server.repository.UserRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.Date;
+import java.util.List;
+import java.util.Optional;
+
+@Service
+public class AppointmentService {
+    private static final Logger logger = LoggerFactory.getLogger(AppointmentService.class);
+
+    @Autowired
+    private AppointmentRepository appointmentRepository;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    /**
+     * Create an appointment by a patient
+     * @param appointment - The appointment to create
+     * @return Created appointment
+     * @throws RuntimeException if validation fails
+     */
+    public Appointment createAppointmentByPatient(Appointment appointment) {
+        logger.info("Creating appointment by patient: patientId={}, medecinId={}, date={}, heure={}", 
+            appointment.getPatientId(), appointment.getMedecinId(), appointment.getDate(), appointment.getHeure());
+
+        // Validate patient exists and has patient role
+        validateUser(appointment.getPatientId(), "patient", "Patient");
+
+        // Validate medecin exists and has medecin role
+        validateUser(appointment.getMedecinId(), "medecin", "Médecin");
+
+        // Check for conflict
+        checkConflict(appointment.getMedecinId(), appointment.getDate(), appointment.getHeure(), null);
+
+        // Set default status if not provided
+        if (appointment.getStatut() == null || appointment.getStatut().isEmpty()) {
+            appointment.setStatut("en_attente");
+        }
+
+        // Set creation date
+        appointment.setDateCreation(new Date());
+        appointment.setDateModification(new Date());
+
+        Appointment savedAppointment = appointmentRepository.save(appointment);
+        logger.info("Appointment created successfully with ID: {}", savedAppointment.getId());
+        
+        return savedAppointment;
+    }
+
+    /**
+     * Create an appointment by a medecin for a selected patient
+     * @param appointment - The appointment to create
+     * @return Created appointment
+     * @throws RuntimeException if validation fails
+     */
+    public Appointment createAppointmentByMedecin(Appointment appointment) {
+        logger.info("Creating appointment by medecin: patientId={}, medecinId={}, date={}, heure={}", 
+            appointment.getPatientId(), appointment.getMedecinId(), appointment.getDate(), appointment.getHeure());
+
+        // Validate patient exists and has patient role
+        validateUser(appointment.getPatientId(), "patient", "Patient");
+
+        // Validate medecin exists and has medecin role
+        validateUser(appointment.getMedecinId(), "medecin", "Médecin");
+
+        // Check for conflict
+        checkConflict(appointment.getMedecinId(), appointment.getDate(), appointment.getHeure(), null);
+
+        // Set default status if not provided
+        if (appointment.getStatut() == null || appointment.getStatut().isEmpty()) {
+            appointment.setStatut("confirme"); // Medecin creates are usually confirmed
+        }
+
+        // Set creation date
+        appointment.setDateCreation(new Date());
+        appointment.setDateModification(new Date());
+
+        Appointment savedAppointment = appointmentRepository.save(appointment);
+        logger.info("Appointment created successfully by medecin with ID: {}", savedAppointment.getId());
+        
+        return savedAppointment;
+    }
+
+    /**
+     * Get all appointments for a medecin
+     * @param medecinId - The ID of the medecin
+     * @return List of appointments
+     */
+    public List<Appointment> getAppointmentsByMedecin(String medecinId) {
+        logger.info("Fetching appointments for medecin: {}", medecinId);
+        List<Appointment> appointments = appointmentRepository.findByMedecinId(medecinId);
+        logger.info("Found {} appointments for medecin {}", appointments.size(), medecinId);
+        return appointments;
+    }
+
+    /**
+     * Get appointment history for a medecin (ordered by date descending)
+     * @param medecinId - The ID of the medecin
+     * @return List of appointments ordered by date descending
+     */
+    public List<Appointment> getAppointmentHistoryByMedecin(String medecinId) {
+        logger.info("Fetching appointment history for medecin: {}", medecinId);
+        List<Appointment> appointments = appointmentRepository.findByMedecinIdOrderByDateDesc(medecinId);
+        logger.info("Found {} appointments in history for medecin {}", appointments.size(), medecinId);
+        return appointments;
+    }
+
+    /**
+     * Get all appointments for a patient
+     * @param patientId - The ID of the patient
+     * @return List of appointments
+     */
+    public List<Appointment> getAppointmentsByPatient(String patientId) {
+        logger.info("Fetching appointments for patient: {}", patientId);
+        List<Appointment> appointments = appointmentRepository.findByPatientId(patientId);
+        logger.info("Found {} appointments for patient {}", appointments.size(), patientId);
+        return appointments;
+    }
+
+    /**
+     * Update appointment status
+     * @param appointmentId - The ID of the appointment
+     * @param newStatut - The new status
+     * @return Updated appointment
+     * @throws RuntimeException if appointment not found
+     */
+    public Appointment updateAppointmentStatus(String appointmentId, String newStatut) {
+        logger.info("Updating appointment status: appointmentId={}, newStatut={}", appointmentId, newStatut);
+
+        Optional<Appointment> appointmentOpt = appointmentRepository.findById(appointmentId);
+        if (appointmentOpt.isEmpty()) {
+            logger.error("Appointment not found with ID: {}", appointmentId);
+            throw new RuntimeException("Appointment not found with ID: " + appointmentId);
+        }
+
+        Appointment appointment = appointmentOpt.get();
+        
+        // Validate status value
+        if (!isValidStatus(newStatut)) {
+            logger.error("Invalid status: {}", newStatut);
+            throw new RuntimeException("Invalid status: " + newStatut + ". Valid statuses are: en_attente, confirme, annule, termine");
+        }
+
+        appointment.setStatut(newStatut);
+        appointment.setDateModification(new Date());
+
+        Appointment updatedAppointment = appointmentRepository.save(appointment);
+        logger.info("Appointment status updated successfully");
+        
+        return updatedAppointment;
+    }
+
+    /**
+     * Validate that a user exists and has the correct role
+     * @param userId - The user ID to validate
+     * @param expectedRole - The expected role
+     * @param userType - The user type for error message
+     * @throws RuntimeException if validation fails
+     */
+    private void validateUser(String userId, String expectedRole, String userType) {
+        if (userId == null || userId.isEmpty()) {
+            throw new RuntimeException(userType + " ID is required");
+        }
+
+        Optional<User> userOpt = userRepository.findById(userId);
+        if (userOpt.isEmpty()) {
+            logger.error("{} not found with ID: {}", userType, userId);
+            throw new RuntimeException(userType + " not found with ID: " + userId);
+        }
+
+        User user = userOpt.get();
+        if (!expectedRole.equalsIgnoreCase(user.getRole())) {
+            logger.error("User {} does not have role {}. Current role: {}", userId, expectedRole, user.getRole());
+            throw new RuntimeException("User does not have the role: " + expectedRole);
+        }
+
+        if (user.isBlocked()) {
+            logger.error("{} is blocked: {}", userType, userId);
+            throw new RuntimeException(userType + " is blocked");
+        }
+    }
+
+    /**
+     * Check for appointment conflict (same medecin, date, and heure)
+     * @param medecinId - The medecin ID
+     * @param date - The appointment date
+     * @param heure - The appointment time
+     * @param excludeAppointmentId - Appointment ID to exclude from conflict check (for updates)
+     * @throws RuntimeException if conflict exists
+     */
+    private void checkConflict(String medecinId, String date, String heure, String excludeAppointmentId) {
+        Optional<Appointment> conflictOpt = appointmentRepository.findByMedecinIdAndDateAndHeure(medecinId, date, heure);
+        
+        if (conflictOpt.isPresent()) {
+            Appointment conflict = conflictOpt.get();
+            
+            // If updating, exclude the current appointment from conflict check
+            if (excludeAppointmentId != null && excludeAppointmentId.equals(conflict.getId())) {
+                return; // No conflict, it's the same appointment
+            }
+
+            // Check if the conflicting appointment is not cancelled
+            if (!"annule".equals(conflict.getStatut())) {
+                logger.error("Conflict detected: Medecin {} already has an appointment on {} at {}", medecinId, date, heure);
+                throw new RuntimeException("Le médecin a déjà un rendez-vous à cette date et heure");
+            }
+        }
+    }
+
+    /**
+     * Validate appointment status value
+     * @param statut - The status to validate
+     * @return true if valid, false otherwise
+     */
+    private boolean isValidStatus(String statut) {
+        return statut != null && (
+            statut.equals("en_attente") ||
+            statut.equals("confirme") ||
+            statut.equals("annule") ||
+            statut.equals("termine")
+        );
+    }
+
+    /**
+     * Get appointment by ID
+     * @param appointmentId - The appointment ID
+     * @return Appointment
+     * @throws RuntimeException if not found
+     */
+    public Appointment getAppointmentById(String appointmentId) {
+        logger.info("Fetching appointment with ID: {}", appointmentId);
+        Optional<Appointment> appointmentOpt = appointmentRepository.findById(appointmentId);
+        if (appointmentOpt.isEmpty()) {
+            logger.error("Appointment not found with ID: {}", appointmentId);
+            throw new RuntimeException("Appointment not found with ID: " + appointmentId);
+        }
+        return appointmentOpt.get();
+    }
+}
+
