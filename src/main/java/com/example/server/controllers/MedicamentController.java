@@ -19,7 +19,7 @@ import java.util.Optional;
  * All endpoints require ROLE_PHARMACIST authentication.
  * Base path: /api/medicaments
  */
-@CrossOrigin(origins = { "http://localhost:5174", "http://localhost:5173" }, 
+@CrossOrigin(origins = { "http://localhost:5174", "http://localhost:5173", "http://localhost:8080" }, 
              allowedHeaders = "*", allowCredentials = "true")
 @RestController
 @RequestMapping("/api/medicaments")
