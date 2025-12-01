@@ -26,5 +26,8 @@ public interface AppointmentRepository extends MongoRepository<Appointment, Stri
     
     // Find appointments by patient ID ordered by date descending
     List<Appointment> findByPatientIdOrderByDateDesc(String patientId);
+    
+    // Find appointments by patient ID ordered by date and time ascending
+    List<Appointment> findByPatientIdOrderByDateAscHeureAsc(String patientId);
 }
 
