@@ -220,5 +220,34 @@ public class AppointmentController {
             return ResponseEntity.badRequest().body(response);
         }
     }
-}
 
+    /**
+     * Get the next upcoming appointment for a patient
+     * GET /api/appointments/patient/{patientId}/next
+     */
+    @GetMapping("/patient/{patientId}/next")
+    public ResponseEntity<?> getNextAppointmentByPatient(@PathVariable String patientId) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            logger.info("Fetching next appointment for patient: {}", patientId);
+            
+            java.util.Optional<Appointment> nextAppointment = appointmentService.getNextAppointmentByPatient(patientId);
+            
+            if (nextAppointment.isPresent()) {
+                response.put("message", "Prochain rendez-vous récupéré avec succès");
+                response.put("type", "success");
+                response.put("appointment", nextAppointment.get());
+            } else {
+                response.put("message", "Aucun rendez-vous à venir");
+                response.put("type", "success");
+                response.put("appointment", null);
+            }
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            logger.error("Error fetching next appointment for patient: {}", e.getMessage(), e);
+            response.put("message", "Erreur lors de la récupération du prochain rendez-vous: " + e.getMessage());
+            response.put("type", "error");
+            return ResponseEntity.badRequest().body(response);
+        }
+    }
+}

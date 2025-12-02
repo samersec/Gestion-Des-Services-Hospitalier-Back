@@ -246,5 +246,59 @@ public class AppointmentService {
         }
         return appointmentOpt.get();
     }
-}
 
+    /**
+     * Get the next upcoming appointment for a patient
+     * @param patientId - The ID of the patient
+     * @return Optional Appointment (the next appointment, or empty if none)
+     */
+    public Optional<Appointment> getNextAppointmentByPatient(String patientId) {
+        logger.info("Fetching next appointment for patient: {}", patientId);
+        
+        // Get all appointments for patient, ordered by date and time ascending
+        List<Appointment> appointments = appointmentRepository.findByPatientIdOrderByDateAscHeureAsc(patientId);
+        
+        // Filter to get only upcoming appointments (not cancelled, not completed, date >= today)
+        String today = java.time.LocalDate.now().toString();
+        Optional<Appointment> nextAppointment = appointments.stream()
+            .filter(apt -> {
+                // Exclude cancelled and completed appointments
+                String statut = apt.getStatut();
+                if (statut == null || statut.equals("annule") || statut.equals("termine")) {
+                    return false;
+                }
+                
+                // Compare dates (YYYY-MM-DD format)
+                String aptDate = apt.getDate();
+                if (aptDate == null) return false;
+                
+                // If date is today, check if time hasn't passed
+                if (aptDate.equals(today)) {
+                    String aptHeure = apt.getHeure();
+                    if (aptHeure == null) return true; // If no time, include it
+                    
+                    // Compare time with current time
+                    try {
+                        java.time.LocalTime aptTime = java.time.LocalTime.parse(aptHeure);
+                        java.time.LocalTime now = java.time.LocalTime.now();
+                        return aptTime.isAfter(now) || aptTime.equals(now);
+                    } catch (Exception e) {
+                        return true; // If parsing fails, include it
+                    }
+                }
+                
+                // Compare dates
+                return aptDate.compareTo(today) >= 0;
+            })
+            .findFirst();
+        
+        if (nextAppointment.isPresent()) {
+            logger.info("Found next appointment for patient {}: appointmentId={}, date={}, heure={}", 
+                patientId, nextAppointment.get().getId(), nextAppointment.get().getDate(), nextAppointment.get().getHeure());
+        } else {
+            logger.info("No upcoming appointment found for patient: {}", patientId);
+        }
+        
+        return nextAppointment;
+    }
+}
