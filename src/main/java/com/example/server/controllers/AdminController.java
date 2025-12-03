@@ -1,9 +1,14 @@
 package com.example.server.controllers;
 
 import com.example.server.dto.UserDTO;
+import com.example.server.model.User;
+import com.example.server.model.Patient;
+import com.example.server.repository.UserRepository;
+import com.example.server.repository.PatientRepository;
 import com.example.server.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,6 +25,15 @@ public class AdminController {
 
     @Autowired
     private UserService userService;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private PatientRepository patientRepository;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
 
     /**
      * Get all users in the system with their roles and status
@@ -42,6 +56,81 @@ public class AdminController {
             logger.error("Error retrieving users: {}", e.getMessage());
             response.put("success", false);
             response.put("message", "Error retrieving users: " + e.getMessage());
+            return ResponseEntity.badRequest().body(response);
+        }
+    }
+
+    /**
+     * Create a new user account by admin
+     * POST /api/admin/users
+     * Body: {
+     *   "nom", "prenom", "email", "password", "role",
+     *   "telephone", "dateNaissance", "groupeSanguin"
+     * }
+     */
+    @PostMapping("/users")
+    public ResponseEntity<?> createUserByAdmin(@RequestBody User newUser) {
+        logger.info("Admin request: Create new user with email: {}", newUser.getEmail());
+        Map<String, Object> response = new HashMap<>();
+        try {
+            if (newUser.getEmail() == null || newUser.getEmail().trim().isEmpty()
+                    || newUser.getPassword() == null || newUser.getPassword().trim().isEmpty()) {
+                response.put("success", false);
+                response.put("message", "Email et mot de passe sont requis");
+                return ResponseEntity.badRequest().body(response);
+            }
+
+            if (userRepository.findByEmail(newUser.getEmail()).isPresent()) {
+                response.put("success", false);
+                response.put("message", "Email déjà utilisé");
+                return ResponseEntity.badRequest().body(response);
+            }
+
+            // Hash password
+            String hashedPassword = passwordEncoder.encode(newUser.getPassword());
+            newUser.setPassword(hashedPassword);
+
+            // If no role provided, default to patient
+            if (newUser.getRole() == null || newUser.getRole().trim().isEmpty()) {
+                newUser.setRole("patient");
+            }
+
+            // Save user
+            User savedUser = userRepository.save(newUser);
+            logger.info("User created by admin. ID: {}, role: {}", savedUser.getId(), savedUser.getRole());
+
+            // If role is patient, create corresponding Patient record (same as registration)
+            if ("patient".equalsIgnoreCase(savedUser.getRole())) {
+                Patient patient = new Patient();
+                patient.setName(savedUser.getPrenom() + " " + savedUser.getNom());
+                patient.setDateOfBirth(savedUser.getDateNaissance());
+                patient.setBloodGroup(savedUser.getGroupeSanguin());
+                patient.setFicheId(savedUser.getId());
+                patientRepository.save(patient);
+                logger.info("Patient record created for user: {}", savedUser.getId());
+            }
+
+            UserDTO dto = new UserDTO(
+                    savedUser.getId(),
+                    savedUser.getNom(),
+                    savedUser.getPrenom(),
+                    savedUser.getEmail(),
+                    savedUser.getRole(),
+                    savedUser.getTelephone(),
+                    savedUser.getDateNaissance(),
+                    savedUser.getGroupeSanguin(),
+                    savedUser.isBlocked(),
+                    savedUser.isArchived()
+            );
+
+            response.put("success", true);
+            response.put("message", "User created successfully");
+            response.put("data", dto);
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            logger.error("Error creating user by admin: {}", e.getMessage(), e);
+            response.put("success", false);
+            response.put("message", "Error creating user: " + e.getMessage());
             return ResponseEntity.badRequest().body(response);
         }
     }
