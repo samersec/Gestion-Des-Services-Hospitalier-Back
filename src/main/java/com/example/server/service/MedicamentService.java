@@ -117,6 +117,9 @@ public class MedicamentService {
         if (medicamentDetails.getPrice() != null) {
             medicament.setPrice(medicamentDetails.getPrice());
         }
+        if (medicamentDetails.getAlertThreshold() != null) {
+            medicament.setAlertThreshold(medicamentDetails.getAlertThreshold());
+        }
         
         medicament.setUpdatedAt(LocalDateTime.now());
         Medicament updatedMedicament = medicamentRepository.save(medicament);
