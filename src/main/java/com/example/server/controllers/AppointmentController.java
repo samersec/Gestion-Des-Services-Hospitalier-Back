@@ -193,6 +193,37 @@ public class AppointmentController {
     }
 
     /**
+     * Update appointment details (date, heure, motif, notes) for appointments still pending.
+     * PUT /api/appointments/{id}
+     */
+    @PutMapping("/{id}")
+    public ResponseEntity<?> updateAppointmentDetails(
+            @PathVariable String id,
+            @RequestBody Appointment updatedData) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            logger.info("Updating appointment details for ID: {}", id);
+
+            Appointment updatedAppointment = appointmentService.updateAppointmentDetails(id, updatedData);
+
+            response.put("message", "Rendez-vous mis à jour avec succès");
+            response.put("type", "success");
+            response.put("appointment", updatedAppointment);
+            return ResponseEntity.ok(response);
+        } catch (RuntimeException e) {
+            logger.error("Error updating appointment details: {}", e.getMessage());
+            response.put("message", e.getMessage());
+            response.put("type", "error");
+            return ResponseEntity.badRequest().body(response);
+        } catch (Exception e) {
+            logger.error("Unexpected error updating appointment details", e);
+            response.put("message", "Erreur lors de la mise à jour du rendez-vous: " + e.getMessage());
+            response.put("type", "error");
+            return ResponseEntity.badRequest().body(response);
+        }
+    }
+
+    /**
      * Get appointment by ID
      * GET /api/appointments/{id}
      */
@@ -248,6 +279,110 @@ public class AppointmentController {
             response.put("message", "Erreur lors de la récupération du prochain rendez-vous: " + e.getMessage());
             response.put("type", "error");
             return ResponseEntity.badRequest().body(response);
+        }
+    }
+
+    /**
+     * Delete appointment
+     * DELETE /api/appointments/{id}
+     */
+    @DeleteMapping("/{id}")
+    public ResponseEntity<?> deleteAppointment(@PathVariable String id) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            logger.info("Deleting appointment with ID: {}", id);
+            appointmentService.deleteAppointment(id);
+            response.put("message", "Rendez-vous supprimé avec succès");
+            response.put("type", "success");
+            return ResponseEntity.ok(response);
+        } catch (RuntimeException e) {
+            logger.error("Error deleting appointment: {}", e.getMessage());
+            response.put("message", e.getMessage());
+            response.put("type", "error");
+            return ResponseEntity.badRequest().body(response);
+        } catch (Exception e) {
+            logger.error("Unexpected error deleting appointment", e);
+            response.put("message", "Erreur lors de la suppression du rendez-vous: " + e.getMessage());
+            response.put("type", "error");
+            return ResponseEntity.badRequest().body(response);
+        }
+    }
+
+    /**
+     * Add a note to an appointment
+     * POST /api/appointments/{id}/notes
+     */
+    @PostMapping("/{id}/notes")
+    public ResponseEntity<?> addAppointmentNote(
+            @PathVariable String id,
+            @RequestBody AppointmentNoteRequest request) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            if (request.getMessage() == null || request.getMessage().trim().isEmpty()) {
+                response.put("message", "Le message est requis");
+                response.put("type", "error");
+                return ResponseEntity.badRequest().body(response);
+            }
+
+            if (request.getAuthorRole() == null ||
+                (!request.getAuthorRole().equalsIgnoreCase("patient") &&
+                    !request.getAuthorRole().equalsIgnoreCase("medecin"))) {
+                response.put("message", "Le rôle de l'auteur doit être patient ou medecin");
+                response.put("type", "error");
+                return ResponseEntity.badRequest().body(response);
+            }
+
+            com.example.server.model.AppointmentNote note = new com.example.server.model.AppointmentNote();
+            note.setAuthorId(request.getAuthorId());
+            note.setAuthorRole(request.getAuthorRole().toLowerCase());
+            note.setMessage(request.getMessage().trim());
+
+            com.example.server.model.AppointmentNote savedNote = appointmentService.addNoteToAppointment(id, note);
+
+            response.put("message", "Note ajoutée avec succès");
+            response.put("type", "success");
+            response.put("note", savedNote);
+            return ResponseEntity.ok(response);
+        } catch (RuntimeException e) {
+            logger.error("Error adding note to appointment: {}", e.getMessage());
+            response.put("message", e.getMessage());
+            response.put("type", "error");
+            return ResponseEntity.badRequest().body(response);
+        } catch (Exception e) {
+            logger.error("Unexpected error adding note to appointment", e);
+            response.put("message", "Erreur lors de l'ajout de la note: " + e.getMessage());
+            response.put("type", "error");
+            return ResponseEntity.badRequest().body(response);
+        }
+    }
+
+    static class AppointmentNoteRequest {
+        private String message;
+        private String authorId;
+        private String authorRole;
+
+        public String getMessage() {
+            return message;
+        }
+
+        public void setMessage(String message) {
+            this.message = message;
+        }
+
+        public String getAuthorId() {
+            return authorId;
+        }
+
+        public void setAuthorId(String authorId) {
+            this.authorId = authorId;
+        }
+
+        public String getAuthorRole() {
+            return authorRole;
+        }
+
+        public void setAuthorRole(String authorRole) {
+            this.authorRole = authorRole;
         }
     }
 }

@@ -1,9 +1,13 @@
 package com.example.server.service;
 
 import com.example.server.model.Appointment;
+import com.example.server.model.AppointmentNote;
+import com.example.server.model.DoctorPatient;
 import com.example.server.model.User;
 import com.example.server.repository.AppointmentRepository;
+import com.example.server.repository.DoctorPatientRepository;
 import com.example.server.repository.UserRepository;
+import org.bson.types.ObjectId;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.slf4j.Logger;
@@ -22,6 +26,9 @@ public class AppointmentService {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private DoctorPatientRepository doctorPatientRepository;
 
     /**
      * Create an appointment by a patient
@@ -144,6 +151,7 @@ public class AppointmentService {
         }
 
         Appointment appointment = appointmentOpt.get();
+        String oldStatus = appointment.getStatut();
         
         // Validate status value
         if (!isValidStatus(newStatut)) {
@@ -156,8 +164,146 @@ public class AppointmentService {
 
         Appointment updatedAppointment = appointmentRepository.save(appointment);
         logger.info("Appointment status updated successfully");
+
+        // If the appointment has been marked as finished, ensure the patient is linked to the doctor
+        if (!"termine".equals(oldStatus) && "termine".equals(newStatut)) {
+            try {
+                linkDoctorAndPatient(updatedAppointment.getMedecinId(), updatedAppointment.getPatientId());
+            } catch (Exception e) {
+                // Do not fail the status update if the link creation fails, just log it
+                logger.error("Failed to link doctor and patient after appointment completion", e);
+            }
+        }
         
         return updatedAppointment;
+    }
+
+    /**
+     * Update appointment details (date, time, motif, notes) if still pending (en_attente).
+     */
+    public Appointment updateAppointmentDetails(String appointmentId, Appointment updates) {
+        logger.info("Updating appointment details: appointmentId={}", appointmentId);
+
+        Optional<Appointment> appointmentOpt = appointmentRepository.findById(appointmentId);
+        if (appointmentOpt.isEmpty()) {
+            logger.error("Appointment not found with ID: {}", appointmentId);
+            throw new RuntimeException("Appointment not found with ID: " + appointmentId);
+        }
+
+        Appointment appointment = appointmentOpt.get();
+
+        if (!"en_attente".equals(appointment.getStatut())) {
+            throw new RuntimeException("Seuls les rendez-vous en attente peuvent être modifiés");
+        }
+
+        boolean hasChanges = false;
+
+        // Date & Heure updates require conflict checking
+        if (updates.getDate() != null && !updates.getDate().isEmpty()
+                && !updates.getDate().equals(appointment.getDate())) {
+            appointment.setDate(updates.getDate());
+            hasChanges = true;
+        }
+
+        if (updates.getHeure() != null && !updates.getHeure().isEmpty()
+                && !updates.getHeure().equals(appointment.getHeure())) {
+            appointment.setHeure(updates.getHeure());
+            hasChanges = true;
+        }
+
+        if (updates.getMotif() != null && !updates.getMotif().isEmpty()
+                && !updates.getMotif().equals(appointment.getMotif())) {
+            appointment.setMotif(updates.getMotif());
+            hasChanges = true;
+        }
+
+        if (updates.getNotes() != null && !updates.getNotes().equals(appointment.getNotes())) {
+            appointment.setNotes(updates.getNotes());
+            hasChanges = true;
+        }
+
+        if (!hasChanges) {
+            logger.info("No changes detected for appointment {}", appointmentId);
+            return appointment;
+        }
+
+        // Re-check conflicts if date or time changed
+        checkConflict(appointment.getMedecinId(), appointment.getDate(), appointment.getHeure(), appointment.getId());
+
+        appointment.setDateModification(new Date());
+        Appointment saved = appointmentRepository.save(appointment);
+        logger.info("Appointment details updated successfully");
+        return saved;
+    }
+
+    /**
+     * Ensure a DoctorPatient link exists between a doctor and a patient.
+     * If it already exists, only the last consultation date is updated.
+     */
+    private void linkDoctorAndPatient(String medecinId, String patientId) {
+        if (medecinId == null || medecinId.isEmpty() || patientId == null || patientId.isEmpty()) {
+            return;
+        }
+
+        logger.info("Linking doctor {} with patient {} in DoctorPatient collection", medecinId, patientId);
+
+        Date now = new Date();
+        doctorPatientRepository.findByMedecinIdAndPatientId(medecinId, patientId)
+                .ifPresentOrElse(existingLink -> {
+                    existingLink.setLastConsultationDate(now);
+                    doctorPatientRepository.save(existingLink);
+                }, () -> {
+                    DoctorPatient newLink = new DoctorPatient(medecinId, patientId);
+                    newLink.setFirstConsultationDate(now);
+                    newLink.setLastConsultationDate(now);
+                    doctorPatientRepository.save(newLink);
+                });
+    }
+
+    /**
+     * Delete an appointment permanently.
+     */
+    public void deleteAppointment(String appointmentId) {
+        logger.info("Deleting appointment with ID: {}", appointmentId);
+        if (!appointmentRepository.existsById(appointmentId)) {
+            throw new RuntimeException("Appointment not found with ID: " + appointmentId);
+        }
+        appointmentRepository.deleteById(appointmentId);
+        logger.info("Appointment {} deleted successfully", appointmentId);
+    }
+
+    /**
+     * Add a note to an appointment.
+     */
+    public AppointmentNote addNoteToAppointment(String appointmentId, AppointmentNote note) {
+        logger.info("Adding note to appointment {}", appointmentId);
+
+        if (note == null || note.getMessage() == null || note.getMessage().trim().isEmpty()) {
+            throw new RuntimeException("Le message de la note est requis");
+        }
+
+        Optional<Appointment> appointmentOpt = appointmentRepository.findById(appointmentId);
+        if (appointmentOpt.isEmpty()) {
+            throw new RuntimeException("Appointment not found with ID: " + appointmentId);
+        }
+
+        Appointment appointment = appointmentOpt.get();
+        List<AppointmentNote> notesHistory = appointment.getNotesHistory();
+
+        // Regenerate note metadata if missing
+        if (note.getId() == null || note.getId().isEmpty()) {
+            note.setId(new ObjectId().toString());
+        }
+        if (note.getCreatedAt() == null) {
+            note.setCreatedAt(new Date());
+        }
+
+        notesHistory.add(note);
+        appointment.setNotesHistory(notesHistory);
+        appointment.setDateModification(new Date());
+        appointmentRepository.save(appointment);
+
+        return note;
     }
 
     /**
