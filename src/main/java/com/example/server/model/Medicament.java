@@ -17,6 +17,7 @@ public class Medicament {
     private Integer quantity;
     private String description;
     private Double price;
+    private Integer alertThreshold; // Seuil d'alerte personnalisé pour chaque médicament
     private Boolean archived;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
@@ -92,6 +93,15 @@ public class Medicament {
         this.updatedAt = LocalDateTime.now();
     }
 
+    public Integer getAlertThreshold() {
+        return alertThreshold;
+    }
+
+    public void setAlertThreshold(Integer alertThreshold) {
+        this.alertThreshold = alertThreshold;
+        this.updatedAt = LocalDateTime.now();
+    }
+
     public Boolean getArchived() {
         return archived;
     }
@@ -125,6 +135,7 @@ public class Medicament {
                 ", quantity=" + quantity +
                 ", description='" + description + '\'' +
                 ", price=" + price +
+                ", alertThreshold=" + alertThreshold +
                 ", archived=" + archived +
                 ", createdAt=" + createdAt +
                 ", updatedAt=" + updatedAt +
