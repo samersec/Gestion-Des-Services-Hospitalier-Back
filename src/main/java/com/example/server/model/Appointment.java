@@ -2,7 +2,10 @@ package com.example.server.model;
 
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
+
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 
 @Document(collection = "Appointment")
 public class Appointment {
@@ -14,7 +17,10 @@ public class Appointment {
     private String heure; // Format: HH:mm
     private String motif;
     private String statut; // en_attente, confirme, annule, termine
+    // Legacy single note
     private String notes;
+    // Collection of notes
+    private List<AppointmentNote> notesHistory;
     private Date dateCreation;
     private Date dateModification;
 
@@ -23,6 +29,7 @@ public class Appointment {
         this.statut = "en_attente";
         this.dateCreation = new Date();
         this.dateModification = new Date();
+        this.notesHistory = new ArrayList<>();
     }
 
     public Appointment(String patientId, String medecinId, String date, String heure, String motif) {
@@ -34,6 +41,7 @@ public class Appointment {
         this.statut = "en_attente";
         this.dateCreation = new Date();
         this.dateModification = new Date();
+        this.notesHistory = new ArrayList<>();
     }
 
     // Getters and Setters
@@ -100,6 +108,17 @@ public class Appointment {
 
     public void setNotes(String notes) {
         this.notes = notes;
+    }
+
+    public List<AppointmentNote> getNotesHistory() {
+        if (notesHistory == null) {
+            notesHistory = new ArrayList<>();
+        }
+        return notesHistory;
+    }
+
+    public void setNotesHistory(List<AppointmentNote> notesHistory) {
+        this.notesHistory = notesHistory;
     }
 
     public Date getDateCreation() {
