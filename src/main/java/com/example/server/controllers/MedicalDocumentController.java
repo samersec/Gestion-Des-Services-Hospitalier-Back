@@ -30,6 +30,7 @@ import org.springframework.http.MediaType;
  * REST Controller for Medical Document management.
  * Base path: /api/medical-documents
  */
+@CrossOrigin(origins = { "http://localhost:5174", "http://localhost:5173", "http://localhost:8080" }, allowedHeaders = "*", allowCredentials = "true")
 @RestController
 @RequestMapping("/api/medical-documents")
 public class MedicalDocumentController {

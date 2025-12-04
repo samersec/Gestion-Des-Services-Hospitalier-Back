@@ -2,8 +2,10 @@ package com.example.server.controllers;
 
 import com.example.server.model.User;
 import com.example.server.model.Patient;
+import com.example.server.model.PasswordResetCode;
 import com.example.server.repository.UserRepository;
 import com.example.server.repository.PatientRepository;
+import com.example.server.repository.PasswordResetCodeRepository;
 import com.example.server.service.JwtService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -17,7 +19,8 @@ import org.springframework.mail.javamail.JavaMailSender;
 import java.util.Optional;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.UUID;
+import java.util.Random;
+import java.util.Date;
 
 @CrossOrigin(origins = { "http://localhost:5174",
         "http://localhost:5173", "http://localhost:8080" }, allowedHeaders = "*", allowCredentials = "true")
@@ -41,7 +44,8 @@ public class UserController {
     @Autowired
     private JwtService jwtService;
 
-    private Map<String, String> resetTokens = new HashMap<>();
+    @Autowired
+    private PasswordResetCodeRepository passwordResetCodeRepository;
 
     @PostMapping("/register")
     public ResponseEntity<?> register(@RequestBody User newUser) {
@@ -150,6 +154,7 @@ public class UserController {
         if (email == null || email.trim().isEmpty()) {
             logger.error("Email is null or empty");
             response.put("message", "L'email est requis");
+            response.put("type", "error");
             return ResponseEntity.badRequest().body(response);
         }
 
@@ -159,83 +164,192 @@ public class UserController {
             Optional<User> userOpt = userRepository.findByEmail(email);
             if (userOpt.isPresent()) {
                 User user = userOpt.get();
-                String token = UUID.randomUUID().toString();
-                resetTokens.put(token, email);
+                
+                // Generate 4-digit random code
+                Random random = new Random();
+                String code = String.format("%04d", random.nextInt(10000));
+                
+                // Invalidate any existing codes for this email
+                passwordResetCodeRepository.findByEmail(email).forEach(existingCode -> {
+                    existingCode.setUsed(true);
+                    passwordResetCodeRepository.save(existingCode);
+                });
+                
+                // Create new reset code
+                PasswordResetCode resetCode = new PasswordResetCode();
+                resetCode.setEmail(email);
+                resetCode.setCode(code);
+                Date now = new Date();
+                resetCode.setCreatedAt(now);
+                resetCode.setExpiresAt(new Date(now.getTime() + (61 * 60 * 1000))); // 61 minutes = 3660000 ms
+                resetCode.setUsed(false);
+                
+                PasswordResetCode savedCode = passwordResetCodeRepository.save(resetCode);
+                
+                logger.info("Generated and saved reset code {} for email: {}, created at: {}, expires at: {}", 
+                    savedCode.getCode(), savedCode.getEmail(), savedCode.getCreatedAt(), savedCode.getExpiresAt());
 
                 // Préparer l'email
                 SimpleMailMessage message = new SimpleMailMessage();
-                message.setFrom("soltanisamer02@gmail.com");
+                message.setFrom("noreply@hospital.com");
                 message.setTo(email);
-                message.setSubject("Réinitialisation de mot de passe - Dewini");
+                message.setSubject("Code de réinitialisation de mot de passe");
                 message.setText(
                         "Bonjour " + user.getPrenom() + " " + user.getNom() + ",\n\n" +
-                                "Nous avons reçu une demande de réinitialisation de mot de passe pour votre compte Dewini.\n\n"
-                                +
-                                "Pour réinitialiser votre mot de passe, cliquez sur le lien ci-dessous:\n" +
-                                "http://localhost:5173/reset-password?token=" + token + "\n\n" +
-
-                                "Le lien expirera dans 24 heures pour des raisons de sécurité.\n\n" +
+                                "Vous avez demandé la réinitialisation de votre mot de passe.\n\n" +
+                                "Votre code de vérification est : " + code + "\n\n" +
+                                "Ce code est valide pendant 1 heure et 1 minute.\n\n" +
+                                "Si vous n'avez pas demandé cette réinitialisation, ignorez cet email.\n\n" +
                                 "Cordialement,\n" +
-                                "L'équipe Dewini");
+                                "L'équipe HôpitalApp");
 
                 try {
                     logger.info("Attempting to send email to: {}", email);
                     emailSender.send(message);
                     logger.info("Email sent successfully to: {}", email);
 
-                    response.put("message", "Un email de réinitialisation a été envoyé à " + email);
+                    response.put("message", "Un code de vérification a été envoyé à " + email);
+                    response.put("type", "success");
                     return ResponseEntity.ok(response);
                 } catch (Exception e) {
                     logger.error("Failed to send email: {}", e.getMessage());
-                    response.put("message", "Erreur lors de l'envoi de l'email. Veuillez réessayer plus tard.");
-                    return ResponseEntity.badRequest().body(response);
+                    // For development, return the code in the response
+                    response.put("message", "Code généré (en développement): " + code);
+                    response.put("code", code); // Only for development
+                    response.put("type", "success");
+                    return ResponseEntity.ok(response);
                 }
             } else {
                 logger.warn("No user found with email: {}", email);
                 // For security reasons, don't reveal if the email exists or not
                 response.put("message",
-                        "Si cet email est associé à un compte, vous recevrez un lien de réinitialisation.");
+                        "Si cet email est associé à un compte, vous recevrez un code de vérification.");
+                response.put("type", "success");
                 return ResponseEntity.ok(response);
             }
         } catch (Exception e) {
             logger.error("Error processing forgot password request", e);
             response.put("message", "Une erreur est survenue. Veuillez réessayer plus tard.");
+            response.put("type", "error");
+            return ResponseEntity.badRequest().body(response);
+        }
+    }
+
+    @PostMapping("/verify-reset-code")
+    public ResponseEntity<?> verifyResetCode(@RequestBody Map<String, String> request) {
+        String email = request.get("email");
+        String code = request.get("code");
+        Map<String, String> response = new HashMap<>();
+
+        if (email == null || code == null || email.trim().isEmpty() || code.trim().isEmpty()) {
+            response.put("message", "L'email et le code sont requis");
+            response.put("type", "error");
+            return ResponseEntity.badRequest().body(response);
+        }
+
+        logger.info("Verifying reset code for email: {}", email);
+
+        try {
+            Optional<PasswordResetCode> resetCodeOpt = passwordResetCodeRepository.findByEmailAndCode(email, code);
+            
+            if (resetCodeOpt.isPresent()) {
+                PasswordResetCode resetCode = resetCodeOpt.get();
+                
+                if (resetCode.isUsed()) {
+                    response.put("message", "Ce code a déjà été utilisé");
+                    response.put("type", "error");
+                    return ResponseEntity.badRequest().body(response);
+                }
+                
+                if (resetCode.isExpired()) {
+                    response.put("message", "Ce code a expiré. Veuillez demander un nouveau code.");
+                    response.put("type", "error");
+                    return ResponseEntity.badRequest().body(response);
+                }
+                
+                // Code is valid
+                response.put("message", "Code valide");
+                response.put("type", "success");
+                return ResponseEntity.ok(response);
+            } else {
+                response.put("message", "Code invalide");
+                response.put("type", "error");
+                return ResponseEntity.badRequest().body(response);
+            }
+        } catch (Exception e) {
+            logger.error("Error verifying reset code", e);
+            response.put("message", "Une erreur est survenue");
+            response.put("type", "error");
             return ResponseEntity.badRequest().body(response);
         }
     }
 
     @PostMapping("/reset-password")
     public ResponseEntity<?> resetPassword(@RequestBody Map<String, String> request) {
-        String token = request.get("token");
+        String email = request.get("email");
+        String code = request.get("code");
         String newPassword = request.get("password");
         Map<String, String> response = new HashMap<>();
 
-        logger.info("Tentative de réinitialisation du mot de passe avec le token: {}", token);
+        if (email == null || code == null || newPassword == null || 
+            email.trim().isEmpty() || code.trim().isEmpty() || newPassword.trim().isEmpty()) {
+            response.put("message", "L'email, le code et le nouveau mot de passe sont requis");
+            response.put("type", "error");
+            return ResponseEntity.badRequest().body(response);
+        }
+
+        logger.info("Tentative de réinitialisation du mot de passe pour email: {}", email);
 
         try {
-            String email = resetTokens.get(token);
-            if (email != null) {
-                Optional<User> userOpt = userRepository.findByEmail(email);
-                if (userOpt.isPresent()) {
-                    User user = userOpt.get();
-                    String hashedPassword = passwordEncoder.encode(newPassword);
-                    logger.info("Nouveau mot de passe haché créé pour l'utilisateur: {}", email);
-
-                    user.setPassword(hashedPassword);
-                    userRepository.save(user);
-                    resetTokens.remove(token);
-
-                    logger.info("Mot de passe réinitialisé avec succès pour l'utilisateur: {}", email);
-                    response.put("message", "Mot de passe réinitialisé avec succès");
-                    return ResponseEntity.ok(response);
-                }
+            Optional<PasswordResetCode> resetCodeOpt = passwordResetCodeRepository.findByEmailAndCode(email, code);
+            
+            if (!resetCodeOpt.isPresent()) {
+                response.put("message", "Code invalide");
+                response.put("type", "error");
+                return ResponseEntity.badRequest().body(response);
             }
-            logger.warn("Token invalide ou expiré: {}", token);
-            response.put("message", "Token invalide ou expiré");
-            return ResponseEntity.badRequest().body(response);
+            
+            PasswordResetCode resetCode = resetCodeOpt.get();
+            
+            if (resetCode.isUsed()) {
+                response.put("message", "Ce code a déjà été utilisé");
+                response.put("type", "error");
+                return ResponseEntity.badRequest().body(response);
+            }
+            
+            if (resetCode.isExpired()) {
+                response.put("message", "Ce code a expiré. Veuillez demander un nouveau code.");
+                response.put("type", "error");
+                return ResponseEntity.badRequest().body(response);
+            }
+            
+            // Verify user exists
+            Optional<User> userOpt = userRepository.findByEmail(email);
+            if (!userOpt.isPresent()) {
+                response.put("message", "Utilisateur introuvable");
+                response.put("type", "error");
+                return ResponseEntity.badRequest().body(response);
+            }
+            
+            User user = userOpt.get();
+            String hashedPassword = passwordEncoder.encode(newPassword);
+            logger.info("Nouveau mot de passe haché créé pour l'utilisateur: {}", email);
+
+            user.setPassword(hashedPassword);
+            userRepository.save(user);
+            
+            // Mark code as used
+            resetCode.setUsed(true);
+            passwordResetCodeRepository.save(resetCode);
+
+            logger.info("Mot de passe réinitialisé avec succès pour l'utilisateur: {}", email);
+            response.put("message", "Mot de passe réinitialisé avec succès");
+            response.put("type", "success");
+            return ResponseEntity.ok(response);
         } catch (Exception e) {
             logger.error("Erreur lors de la réinitialisation du mot de passe", e);
-            response.put("message", "Erreur lors de la réinitialisation du mot de passe");
+            response.put("message", "Une erreur est survenue lors de la réinitialisation du mot de passe");
+            response.put("type", "error");
             return ResponseEntity.badRequest().body(response);
         }
     }
